@@ -6,9 +6,18 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  const allowedOrigins = [
+    ...new Set([
+      'https://nexo.kartikeyprojects.in',
+      ...(process.env.WEB_ORIGIN || 'http://localhost:3000')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ]),
+  ];
   
   app.enableCors({
-    origin: (process.env.WEB_ORIGIN || 'http://localhost:3000').split(',').map((value) => value.trim()),
+    origin: allowedOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: false,
     allowedHeaders: ['Content-Type', 'Authorization'],
