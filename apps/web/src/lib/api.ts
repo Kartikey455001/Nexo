@@ -1,7 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
 // The API base URL points to NestJS backend on port 3001
-const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://nexo-t5cj.onrender.com';
 const API_URL = rawApiUrl.replace(/\/$/, '');
 
 export const api = axios.create({

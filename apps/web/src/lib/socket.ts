@@ -4,7 +4,7 @@ let socket: Socket | null = null;
 
 export const getSocket = (): Socket => {
   const token = typeof window !== 'undefined' ? localStorage.getItem('nexo_token') : null;
-  const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+  const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://nexo-t5cj.onrender.com';
   const cleanUrl = rawApiUrl.replace(/\/$/, '');
 
   if (!socket) {
