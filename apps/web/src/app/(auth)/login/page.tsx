@@ -11,13 +11,10 @@ import {
   CreditCard,
   Eye,
   EyeOff,
-  Fingerprint,
-  Globe,
   Loader2,
   LockKeyhole,
   Mail,
   MessageSquareText,
-  Package,
   ShieldCheck,
   Sparkles,
   UserRound,
@@ -88,7 +85,7 @@ export default function LoginPage() {
       const deviceName =
         typeof navigator === "undefined" ? "NEXO web" : navigator.userAgent.slice(0, 90);
 
-      const payload: Record<string, any> = {
+      const payload: Record<string, unknown> = {
         email: email.trim().toLowerCase(),
         password,
         device: { platform: "web", deviceName },

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { api } from "@/lib/api";
+import { api, getApiErrorMessage } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
+import type { PrivacyVisibility } from "@/lib/domain-types";
 import {
   User,
   Shield,
@@ -21,8 +22,13 @@ import {
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
+const PRIVACY_VISIBILITIES: readonly PrivacyVisibility[] = ["EVERYONE", "CONTACTS", "NOBODY"];
+
+function isPrivacyVisibility(value: string): value is PrivacyVisibility {
+  return PRIVACY_VISIBILITIES.includes(value as PrivacyVisibility);
+}
+
 export default function ProfileSettingsPage() {
-  const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<"profile" | "privacy" | "security" | "business">("profile");
 
   // Profile state
@@ -42,10 +48,8 @@ export default function ProfileSettingsPage() {
   const [businessUpiId, setBusinessUpiId] = useState("");
 
   // Privacy state
-  const [lastSeen, setLastSeen] = useState<"EVERYONE" | "CONTACTS" | "NOBODY">("EVERYONE");
-  const [profilePhotoVisibility, setProfilePhotoVisibility] = useState<
-    "EVERYONE" | "CONTACTS" | "NOBODY"
-  >("EVERYONE");
+  const [lastSeen, setLastSeen] = useState<PrivacyVisibility>("EVERYONE");
+  const [profilePhotoVisibility, setProfilePhotoVisibility] = useState<PrivacyVisibility>("EVERYONE");
   const [readReceipts, setReadReceipts] = useState(true);
 
   // Security / PIN state
@@ -143,10 +147,10 @@ export default function ProfileSettingsPage() {
         avatarUrl: avatarUrl || undefined,
       });
       setFeedback({ type: "success", message: "Profile updated successfully!" });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: "error",
-        message: err.response?.data?.message || "Failed to update profile.",
+        message: getApiErrorMessage(err, "Failed to update profile."),
       });
     } finally {
       setIsSaving(false);
@@ -165,10 +169,10 @@ export default function ProfileSettingsPage() {
         readReceipts,
       });
       setFeedback({ type: "success", message: "Privacy preferences saved!" });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: "error",
-        message: err.response?.data?.message || "Failed to update privacy settings.",
+        message: getApiErrorMessage(err, "Failed to update privacy settings."),
       });
     } finally {
       setIsSaving(false);
@@ -194,10 +198,10 @@ export default function ProfileSettingsPage() {
       setFeedback({ type: "success", message: "6-digit security PIN set successfully!" });
       setPin("");
       setConfirmPin("");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: "error",
-        message: err.response?.data?.message || "Failed to configure PIN.",
+        message: getApiErrorMessage(err, "Failed to configure PIN."),
       });
     } finally {
       setIsSaving(false);
@@ -229,10 +233,10 @@ export default function ProfileSettingsPage() {
         businessUpiId,
       });
       setFeedback({ type: "success", message: "Business profile and mode updated successfully!" });
-    } catch (err: any) {
+    } catch (err: unknown) {
       setFeedback({
         type: "error",
-        message: err.response?.data?.message || "Failed to update business profile.",
+        message: getApiErrorMessage(err, "Failed to update business profile."),
       });
     } finally {
       setIsSaving(false);
@@ -453,7 +457,9 @@ export default function ProfileSettingsPage() {
             </label>
             <select
               value={lastSeen}
-              onChange={(e) => setLastSeen(e.target.value as any)}
+              onChange={(e) => {
+                if (isPrivacyVisibility(e.target.value)) setLastSeen(e.target.value);
+              }}
               className="w-full bg-input/60 border border-border/80 rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="EVERYONE">Everyone</option>
@@ -471,7 +477,9 @@ export default function ProfileSettingsPage() {
             </label>
             <select
               value={profilePhotoVisibility}
-              onChange={(e) => setProfilePhotoVisibility(e.target.value as any)}
+              onChange={(e) => {
+                if (isPrivacyVisibility(e.target.value)) setProfilePhotoVisibility(e.target.value);
+              }}
               className="w-full bg-input/60 border border-border/80 rounded-xl px-4 py-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
             >
               <option value="EVERYONE">Everyone</option>

@@ -42,25 +42,32 @@ export class AuthService {
     const normalizedEmail = this.normalizeEmail(email);
     this.assertBcryptPasswordSize(password);
 
-    if (await this.prisma.user.findUnique({ where: { email: normalizedEmail } })) {
+    if (
+      await this.prisma.user.findUnique({ where: { email: normalizedEmail } })
+    ) {
       throw new ConflictException('An account with this email already exists');
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
     try {
-      return await this.prisma.$transaction(async (tx: any) => {
+      return await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
           data: {
             email: normalizedEmail,
             passwordHash,
-            accountType: businessData?.accountType === 'BUSINESS' ? 'BUSINESS' : 'PERSONAL',
+            accountType:
+              businessData?.accountType === 'BUSINESS'
+                ? 'BUSINESS'
+                : 'PERSONAL',
             profile: {
               create: {
                 username: `nexo_${randomUUID().replaceAll('-', '').slice(0, 12)}`,
                 fullName: fullName?.trim() || null,
                 businessName: businessData?.businessName?.trim() || null,
-                businessCategory: businessData?.businessCategory?.trim() || null,
-                businessDescription: businessData?.businessDescription?.trim() || null,
+                businessCategory:
+                  businessData?.businessCategory?.trim() || null,
+                businessDescription:
+                  businessData?.businessDescription?.trim() || null,
                 businessHours: businessData?.businessHours?.trim() || null,
                 businessAddress: businessData?.businessAddress?.trim() || null,
                 businessWebsite: businessData?.businessWebsite?.trim() || null,
@@ -82,7 +89,9 @@ export class AuthService {
       });
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
-        throw new ConflictException('An account with this email already exists');
+        throw new ConflictException(
+          'An account with this email already exists',
+        );
       }
       throw error;
     }
@@ -99,7 +108,7 @@ export class AuthService {
       throw new UnauthorizedException('Email or password is incorrect');
     }
 
-    const session = await this.prisma.$transaction((tx: any) =>
+    const session = await this.prisma.$transaction((tx) =>
       this.createDeviceSession(tx, user.id, device),
     );
 
@@ -144,7 +153,11 @@ export class AuthService {
     return {
       success: true,
       tokens: {
-        accessToken: this.signAccessToken(session.userId, session.deviceId, session.id),
+        accessToken: this.signAccessToken(
+          session.userId,
+          session.deviceId,
+          session.id,
+        ),
         refreshToken: nextRefreshToken,
         expiresIn: 604800,
       },
@@ -197,7 +210,9 @@ export class AuthService {
     return this.jwtService.sign({ userId, deviceId, sessionId });
   }
 
-  private publicUser(user: any) {
+  private publicUser(
+    user: Prisma.UserGetPayload<{ include: { profile: true } }>,
+  ) {
     return {
       id: user.id,
       userId: user.id,
@@ -238,6 +253,11 @@ export class AuthService {
   }
 
   private isUniqueConstraintError(error: unknown): boolean {
-    return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002';
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    );
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -12,22 +12,17 @@ import {
   Zap,
   ArrowRight,
   MessageSquare,
-  Radio,
   EyeOff,
   Flame,
 } from "lucide-react";
 
 export default function HomePage() {
   const router = useRouter();
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("nexo_token") : null;
     if (token) {
-      setIsAuthenticated(true);
       router.push("/chat");
-    } else {
-      setIsAuthenticated(false);
     }
   }, [router]);
 

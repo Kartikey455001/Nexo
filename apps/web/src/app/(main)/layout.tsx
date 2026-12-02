@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
+import axios from "axios";
 import { useRouter, usePathname } from "next/navigation";
 import { useAuthStore } from "@/lib/store";
 import { api } from "@/lib/api";
@@ -26,19 +27,20 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { CallModal } from "@/components/CallModal";
 import { useCallStore } from "@/lib/call-store";
+import type { ChatMessage, ChatSummary, SearchProfile, StoryItem } from "@/lib/domain-types";
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isAuthenticated, logout, user } = useAuthStore();
-  const [chats, setChats] = useState<any[]>([]);
-  const [stories, setStories] = useState<any[]>([]);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [stories, setStories] = useState<StoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // New Chat Modal state
   const [showNewChatModal, setShowNewChatModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchResults, setSearchResults] = useState<SearchProfile[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [isCreatingChat, setIsCreatingChat] = useState(false);
   const [isGroupMode, setIsGroupMode] = useState(false);
@@ -48,26 +50,39 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
   // Story upload & view state
   const [isUploadingStory, setIsUploadingStory] = useState(false);
-  const [activeStory, setActiveStory] = useState<any | null>(null);
+  const [activeStory, setActiveStory] = useState<StoryItem | null>(null);
   const storyFileInputRef = useRef<HTMLInputElement>(null);
 
-  const fetchChatsAndStories = async () => {
+  const handleLogout = useCallback(async () => {
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Local sign-out still completes if the API is offline.
+    }
+    logout();
+    localStorage.removeItem("nexo_token");
+    localStorage.removeItem("nexo_refresh_token");
+    disconnectSocket();
+    router.push("/login");
+  }, [logout, router]);
+
+  const fetchChatsAndStories = useCallback(async () => {
     try {
       const [chatsRes, storiesRes] = await Promise.all([
         api.get("/chats").catch(() => ({ data: [] })),
         api.get("/stories").catch(() => ({ data: [] })),
       ]);
-      setChats(chatsRes.data || []);
-      setStories(storiesRes.data || []);
-    } catch (err: any) {
+      setChats((chatsRes.data || []) as ChatSummary[]);
+      setStories((storiesRes.data || []) as StoryItem[]);
+    } catch (err: unknown) {
       console.error("Failed to load initial data:", err);
-      if (err?.response?.status === 401) {
-        handleLogout();
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        void handleLogout();
       }
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [handleLogout]);
 
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("nexo_token") : null;
@@ -77,7 +92,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     }
 
     const socket = connectSocket();
-    fetchChatsAndStories();
+    void Promise.resolve().then(fetchChatsAndStories);
 
     const expireSession = () => {
       logout();
@@ -88,7 +103,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     };
     window.addEventListener("nexo:session-expired", expireSession);
 
-    const handleNewMessage = (msg: any) => {
+    const handleNewMessage = (msg: ChatMessage) => {
       // Re-order chats or update last message
       setChats((prev) => {
         const existingIndex = prev.findIndex((c) => c.id === msg.chatId);
@@ -117,25 +132,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       cleanupCallListeners();
       window.removeEventListener("nexo:session-expired", expireSession);
     };
-  }, [router, logout, user?.userId]);
-
-  const handleLogout = async () => {
-    try {
-      await api.post("/auth/logout");
-    } catch {
-      // Local sign-out still completes if the API is offline.
-    }
-    logout();
-    localStorage.removeItem("nexo_token");
-    localStorage.removeItem("nexo_refresh_token");
-    disconnectSocket();
-    router.push("/login");
-  };
+  }, [fetchChatsAndStories, handleLogout, logout, router, user?.userId]);
 
   // Search users for new chat
   useEffect(() => {
     if (!searchQuery.trim() || searchQuery.length < 2) {
-      setSearchResults([]);
       return;
     }
 
@@ -144,8 +145,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       try {
         const res = await api.get(`/users/search?query=${encodeURIComponent(searchQuery)}`);
         // Filter out ourselves
-        const filtered = (res.data || []).filter((p: any) => p.userId !== user?.userId);
-        setSearchResults(filtered);
+        const filtered = (res.data || []) as SearchProfile[];
+        setSearchResults(filtered.filter((profile) => profile.userId !== user?.userId));
         setNewChatError("");
       } catch {
         setNewChatError("User search is temporarily unavailable. Please try again.");
@@ -238,7 +239,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
 
       // 4. Refresh stories reel
       const storiesRes = await api.get("/stories");
-      setStories(storiesRes.data || []);
+      setStories((storiesRes.data || []) as StoryItem[]);
     } catch (err) {
       console.error("Failed to upload story:", err);
       alert("Failed to upload story. Please try again.");
@@ -387,7 +388,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           ) : (
             chats.map((chat) => {
               const isActive = pathname === `/chat/${chat.id}`;
-              const otherMember = chat.members?.find((m: any) => m.userId !== user?.userId);
+              const otherMember = chat.members.find((member) => member.userId !== user?.userId);
               const displayName = chat.isGroup
                 ? chat.name || "Group Chat"
                 : otherMember?.user?.profile?.username || "Direct Chat";
@@ -556,7 +557,11 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                 type="text"
                 placeholder="Search users by username..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setSearchQuery(value);
+                  if (value.trim().length < 2) setSearchResults([]);
+                }}
                 className="w-full bg-input border border-border rounded-xl pl-10 pr-4 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               />
               {isSearching && (

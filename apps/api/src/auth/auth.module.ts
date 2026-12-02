@@ -7,7 +7,9 @@ import { JwtStrategy } from './jwt.strategy';
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret || jwtSecret.length < 32) {
-  throw new Error('JWT_SECRET must be set to a random value of at least 32 characters');
+  throw new Error(
+    'JWT_SECRET must be set to a random value of at least 32 characters',
+  );
 }
 
 @Module({

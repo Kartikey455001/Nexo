@@ -12,6 +12,13 @@ export default tseslint.config(
   ...tseslint.configs.recommendedTypeChecked,
   eslintPluginPrettierRecommended,
   {
+    files: ['**/*.spec.ts'],
+    rules: {
+      // Jest assertions intentionally pass mocked methods as values.
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
+  {
     languageOptions: {
       globals: {
         ...globals.node,

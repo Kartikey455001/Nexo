@@ -1,4 +1,8 @@
-import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()
@@ -20,7 +24,7 @@ export class FriendsService {
       },
     });
 
-    return friendships.map((f: any) => {
+    return friendships.map((f) => {
       const friend = f.requesterId === userId ? f.addressee : f.requester;
       return {
         friendshipId: f.id,
@@ -62,8 +66,14 @@ export class FriendsService {
   }
 
   async acceptRequest(userId: string, requestId: string) {
-    const request = await this.prisma.friendship.findUnique({ where: { id: requestId } });
-    if (!request || request.addresseeId !== userId || request.status !== 'PENDING') {
+    const request = await this.prisma.friendship.findUnique({
+      where: { id: requestId },
+    });
+    if (
+      !request ||
+      request.addresseeId !== userId ||
+      request.status !== 'PENDING'
+    ) {
       throw new NotFoundException('Pending request not found');
     }
 
@@ -74,8 +84,13 @@ export class FriendsService {
   }
 
   async removeFriend(userId: string, id: string) {
-    const friendship = await this.prisma.friendship.findUnique({ where: { id } });
-    if (!friendship || (friendship.requesterId !== userId && friendship.addresseeId !== userId)) {
+    const friendship = await this.prisma.friendship.findUnique({
+      where: { id },
+    });
+    if (
+      !friendship ||
+      (friendship.requesterId !== userId && friendship.addresseeId !== userId)
+    ) {
       throw new NotFoundException('Friendship not found');
     }
 
@@ -98,16 +113,23 @@ export class FriendsService {
     const existingFriendships = await this.prisma.friendship.findMany({
       where: {
         OR: [
-          { requesterId: userId, addresseeId: { in: matches.map((m: any) => m.id) } },
-          { requesterId: { in: matches.map((m: any) => m.id) }, addresseeId: userId },
+          {
+            requesterId: userId,
+            addresseeId: { in: matches.map((m) => m.id) },
+          },
+          {
+            requesterId: { in: matches.map((m) => m.id) },
+            addresseeId: userId,
+          },
         ],
       },
     });
 
-    return matches.map((user: any) => {
-      const friendship = existingFriendships.find((f: any) => 
-        (f.requesterId === user.id && f.addresseeId === userId) ||
-        (f.requesterId === userId && f.addresseeId === user.id)
+    return matches.map((user) => {
+      const friendship = existingFriendships.find(
+        (f) =>
+          (f.requesterId === user.id && f.addresseeId === userId) ||
+          (f.requesterId === userId && f.addresseeId === user.id),
       );
 
       return {

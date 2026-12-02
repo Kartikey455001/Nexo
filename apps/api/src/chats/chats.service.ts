@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 import { CreateChatRequest } from '@nexo/types';
 import { PresenceGateway } from '../presence/presence.gateway';
@@ -57,7 +57,7 @@ export class ChatsService {
   async createChat(creatorId: string, data: CreateChatRequest) {
     // Check for blocks if it's a 1-on-1
     if (!data.isGroup) {
-      const otherUserId = data.memberIds.find(id => id !== creatorId);
+      const otherUserId = data.memberIds.find((id) => id !== creatorId);
       if (otherUserId) {
         const block = await this.prisma.block.findFirst({
           where: {
@@ -68,19 +68,25 @@ export class ChatsService {
           },
         });
         if (block) {
-          throw new ForbiddenException('Cannot create chat due to block restrictions');
+          throw new ForbiddenException(
+            'Cannot create chat due to block restrictions',
+          );
         }
-        
+
         // check if 1-1 already exists
         const existingChat = await this.prisma.chat.findFirst({
           where: {
             isGroup: false,
             AND: [
               { members: { some: { userId: creatorId } } },
-              { members: { some: { userId: otherUserId } } }
-            ]
+              { members: { some: { userId: otherUserId } } },
+            ],
           },
-          include: { members: { include: { user: { select: { id: true, profile: true } } } } }
+          include: {
+            members: {
+              include: { user: { select: { id: true, profile: true } } },
+            },
+          },
         });
 
         if (existingChat) return existingChat;
@@ -92,7 +98,7 @@ export class ChatsService {
         isGroup: data.isGroup,
         name: data.name,
         members: {
-          create: data.memberIds.map(userId => ({ userId })),
+          create: data.memberIds.map((userId) => ({ userId })),
         },
       },
       include: {
@@ -111,7 +117,7 @@ export class ChatsService {
 
   async alertScreenshot(userId: string, chatId: string) {
     const isMember = await this.prisma.chatMember.findUnique({
-      where: { chatId_userId: { chatId, userId } }
+      where: { chatId_userId: { chatId, userId } },
     });
 
     if (!isMember) {

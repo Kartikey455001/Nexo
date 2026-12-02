@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { E2eService } from './e2e.service';
 import { PrismaService } from '../prisma.service';
+import { Prisma } from '@prisma/client';
 
 describe('E2eService', () => {
   let service: E2eService;
@@ -13,21 +14,29 @@ describe('E2eService', () => {
         {
           provide: PrismaService,
           useValue: {
-            $transaction: jest.fn(async (cb) => {
-              // Mock the transaction client
-              const tx = {
-                user: {
-                  update: jest.fn(),
-                  findUnique: jest.fn().mockResolvedValue({ identityKeyPublic: 'id-key-1' }),
-                },
-                preKey: {
-                  createMany: jest.fn(),
-                  findFirst: jest.fn().mockResolvedValue({ id: 'pk1', keyId: 1, publicKey: 'pre-key-1' }),
-                  delete: jest.fn(),
-                },
-              };
-              return cb(tx);
-            }),
+            $transaction: jest.fn(
+              (cb: (tx: Prisma.TransactionClient) => Promise<unknown>) => {
+                // Mock the transaction client
+                const tx = {
+                  user: {
+                    update: jest.fn(),
+                    findUnique: jest
+                      .fn()
+                      .mockResolvedValue({ identityKeyPublic: 'id-key-1' }),
+                  },
+                  preKey: {
+                    createMany: jest.fn(),
+                    findFirst: jest.fn().mockResolvedValue({
+                      id: 'pk1',
+                      keyId: 1,
+                      publicKey: 'pre-key-1',
+                    }),
+                    delete: jest.fn(),
+                  },
+                };
+                return cb(tx as unknown as Prisma.TransactionClient);
+              },
+            ),
           },
         },
       ],

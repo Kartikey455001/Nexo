@@ -8,7 +8,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private readonly prisma: PrismaService) {
     const secret = process.env.JWT_SECRET;
     if (!secret || secret.length < 32) {
-      throw new Error('JWT_SECRET must be set to a random value of at least 32 characters');
+      throw new Error(
+        'JWT_SECRET must be set to a random value of at least 32 characters',
+      );
     }
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -17,7 +19,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: { userId?: string; deviceId?: string; sessionId?: string }) {
+  async validate(payload: {
+    userId?: string;
+    deviceId?: string;
+    sessionId?: string;
+  }) {
     if (!payload.userId || !payload.deviceId || !payload.sessionId) {
       throw new UnauthorizedException('Invalid access token');
     }

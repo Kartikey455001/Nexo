@@ -1,42 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { api } from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { api, getApiErrorMessage } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
+import type { Appointment, BusinessListing, PaymentRequest } from "@/lib/domain-types";
 import {
   ArrowLeft,
-  Building2,
   Calendar,
   CheckCircle2,
   Clock,
   CreditCard,
   DollarSign,
-  ExternalLink,
-  Eye,
   Loader2,
-  MessageSquare,
   Package,
   Plus,
-  Search,
   Sparkles,
-  Tag,
   Trash2,
-  Users,
   Video,
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export default function BusinessSuitePage() {
-  const router = useRouter();
   const { user } = useAuthStore();
   const [activeTab, setActiveTab] = useState<"listings" | "payments" | "appointments" | "clients">(
     "listings"
   );
 
   // Listings state
-  const [listings, setListings] = useState<any[]>([]);
+  const [listings, setListings] = useState<BusinessListing[]>([]);
   const [isLoadingListings, setIsLoadingListings] = useState(true);
   const [showAddListingModal, setShowAddListingModal] = useState(false);
   const [listingTitle, setListingTitle] = useState("");
@@ -48,7 +40,7 @@ export default function BusinessSuitePage() {
   const [isSubmittingListing, setIsSubmittingListing] = useState(false);
 
   // Payments state
-  const [payments, setPayments] = useState<any[]>([]);
+  const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [isLoadingPayments, setIsLoadingPayments] = useState(true);
   const [showAddPaymentModal, setShowAddPaymentModal] = useState(false);
   const [paymentCustomerName, setPaymentCustomerName] = useState("");
@@ -58,7 +50,7 @@ export default function BusinessSuitePage() {
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
 
   // Appointments state
-  const [appointments, setAppointments] = useState<any[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [isLoadingAppointments, setIsLoadingAppointments] = useState(true);
   const [showAddAppointmentModal, setShowAddAppointmentModal] = useState(false);
   const [appointmentClientName, setAppointmentClientName] = useState("");
@@ -69,48 +61,49 @@ export default function BusinessSuitePage() {
   const [appointmentNotes, setAppointmentNotes] = useState("");
   const [isSubmittingAppointment, setIsSubmittingAppointment] = useState(false);
 
-  // Fetch initial data
-  useEffect(() => {
-    fetchListings();
-    fetchPayments();
-    fetchAppointments();
-  }, []);
-
-  const fetchListings = async () => {
-    setIsLoadingListings(true);
+  const fetchListings = useCallback(async (showLoading = false) => {
+    if (showLoading) setIsLoadingListings(true);
     try {
       const res = await api.get("/business/listings/my").catch(() => ({ data: [] }));
-      setListings(res.data || []);
+      setListings((res.data || []) as BusinessListing[]);
     } catch {
       // silently handled
     } finally {
       setIsLoadingListings(false);
     }
-  };
+  }, []);
 
-  const fetchPayments = async () => {
-    setIsLoadingPayments(true);
+  const fetchPayments = useCallback(async (showLoading = false) => {
+    if (showLoading) setIsLoadingPayments(true);
     try {
       const res = await api.get("/business/payments/my").catch(() => ({ data: [] }));
-      setPayments(res.data || []);
+      setPayments((res.data || []) as PaymentRequest[]);
     } catch {
       // silently handled
     } finally {
       setIsLoadingPayments(false);
     }
-  };
+  }, []);
 
-  const fetchAppointments = async () => {
-    setIsLoadingAppointments(true);
+  const fetchAppointments = useCallback(async (showLoading = false) => {
+    if (showLoading) setIsLoadingAppointments(true);
     try {
       const res = await api.get("/business/appointments/my").catch(() => ({ data: [] }));
-      setAppointments(res.data || []);
+      setAppointments((res.data || []) as Appointment[]);
     } catch {
       // silently handled
     } finally {
       setIsLoadingAppointments(false);
     }
-  };
+  }, []);
+
+  // Fetch initial data after the request callbacks are declared.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void Promise.all([fetchListings(), fetchPayments(), fetchAppointments()]);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchAppointments, fetchListings, fetchPayments]);
 
   // Handlers for Listings
   const handleCreateListing = async (e: React.FormEvent) => {
@@ -132,9 +125,9 @@ export default function BusinessSuitePage() {
       setListingDescription("");
       setListingPrice("");
       setListingImageUrl("");
-      await fetchListings();
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Failed to create listing.");
+      await fetchListings(true);
+    } catch (err: unknown) {
+      alert(getApiErrorMessage(err, "Failed to create listing."));
     } finally {
       setIsSubmittingListing(false);
     }
@@ -145,7 +138,7 @@ export default function BusinessSuitePage() {
     try {
       await api.delete(`/business/listings/${id}`);
       setListings((prev) => prev.filter((item) => item.id !== id));
-    } catch (err: any) {
+    } catch {
       alert("Failed to delete listing.");
     }
   };
@@ -166,9 +159,9 @@ export default function BusinessSuitePage() {
       setPaymentCustomerName("");
       setPaymentAmount("");
       setPaymentDescription("");
-      await fetchPayments();
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Failed to create payment request.");
+      await fetchPayments(true);
+    } catch (err: unknown) {
+      alert(getApiErrorMessage(err, "Failed to create payment request."));
     } finally {
       setIsSubmittingPayment(false);
     }
@@ -206,9 +199,9 @@ export default function BusinessSuitePage() {
       setAppointmentDate("");
       setAppointmentTime("");
       setAppointmentNotes("");
-      await fetchAppointments();
-    } catch (err: any) {
-      alert(err.response?.data?.message || "Failed to schedule appointment.");
+      await fetchAppointments(true);
+    } catch (err: unknown) {
+      alert(getApiErrorMessage(err, "Failed to schedule appointment."));
     } finally {
       setIsSubmittingAppointment(false);
     }
@@ -220,7 +213,7 @@ export default function BusinessSuitePage() {
   ) => {
     try {
       await api.patch(`/business/appointments/${id}/status`, { status });
-      await fetchAppointments();
+      await fetchAppointments(true);
     } catch {
       alert("Failed to update appointment status.");
     }
@@ -547,7 +540,9 @@ export default function BusinessSuitePage() {
                         {p.currency} {p.amount}
                       </div>
                       <div className="text-[10px] text-zinc-500">
-                        {p.status === "PAID" ? `Paid on ${new Date(p.paidAt).toLocaleDateString()}` : "Awaiting payment"}
+                        {p.status === "PAID"
+                          ? `Paid on ${new Date(p.paidAt || p.createdAt).toLocaleDateString()}`
+                          : "Awaiting payment"}
                       </div>
                     </div>
 

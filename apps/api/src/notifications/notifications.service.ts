@@ -22,7 +22,7 @@ export class NotificationsService {
     return { success: true };
   }
 
-  async sendPushNotification(userId: string, payload: any) {
+  async sendPushNotification(userId: string, payload: Record<string, unknown>) {
     // 1. Fetch all active tokens for this user
     const sessions = await this.prisma.session.findMany({
       where: {
@@ -33,7 +33,9 @@ export class NotificationsService {
       select: { fcmToken: true },
     });
 
-    const tokens = sessions.map((s: any) => s.fcmToken).filter(Boolean) as string[];
+    const tokens = sessions.flatMap((session) =>
+      session.fcmToken ? [session.fcmToken] : [],
+    );
 
     if (tokens.length === 0) {
       this.logger.debug(`No active push tokens found for user ${userId}`);
@@ -41,6 +43,8 @@ export class NotificationsService {
     }
 
     // 2. Mock Dispatch
-    this.logger.debug(`[MOCK PUSH] Would have sent to ${tokens.length} devices: ${JSON.stringify(payload)}`);
+    this.logger.debug(
+      `[MOCK PUSH] Would have sent to ${tokens.length} devices: ${JSON.stringify(payload)}`,
+    );
   }
 }

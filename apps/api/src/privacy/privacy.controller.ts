@@ -1,3 +1,4 @@
+﻿import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import { Controller, Get, Put, Body, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
@@ -13,13 +14,16 @@ export class PrivacyController {
 
   @Get()
   @ApiOperation({ summary: 'Get current user privacy settings' })
-  async getPrivacySettings(@Request() req: any) {
+  async getPrivacySettings(@Request() req: AuthenticatedRequest) {
     return this.privacyService.getPrivacySettings(req.user.userId);
   }
 
   @Put()
   @ApiOperation({ summary: 'Update current user privacy settings' })
-  async updatePrivacySettings(@Request() req: any, @Body() body: UpdatePrivacySettingsRequest) {
+  async updatePrivacySettings(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: UpdatePrivacySettingsRequest,
+  ) {
     return this.privacyService.updatePrivacySettings(req.user.userId, body);
   }
 }

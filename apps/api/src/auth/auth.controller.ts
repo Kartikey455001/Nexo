@@ -1,14 +1,18 @@
-import {
-  Body,
-  Controller,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsEmail, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import {
+  IsEmail,
+  IsIn,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
 import { Type } from 'class-transformer';
 import { AuthService } from './auth.service';
 
@@ -118,16 +122,22 @@ export class AuthController {
   @Throttle({ global: { limit: 5, ttl: 60000 } })
   @ApiOperation({ summary: 'Create an account with email and password' })
   register(@Body() body: RegisterDto) {
-    return this.authService.register(body.email, body.password, body.fullName, body.device, {
-      accountType: body.accountType,
-      businessName: body.businessName,
-      businessCategory: body.businessCategory,
-      businessDescription: body.businessDescription,
-      businessHours: body.businessHours,
-      businessAddress: body.businessAddress,
-      businessWebsite: body.businessWebsite,
-      businessUpiId: body.businessUpiId,
-    });
+    return this.authService.register(
+      body.email,
+      body.password,
+      body.fullName,
+      body.device,
+      {
+        accountType: body.accountType,
+        businessName: body.businessName,
+        businessCategory: body.businessCategory,
+        businessDescription: body.businessDescription,
+        businessHours: body.businessHours,
+        businessAddress: body.businessAddress,
+        businessWebsite: body.businessWebsite,
+        businessUpiId: body.businessUpiId,
+      },
+    );
   }
 
   @Post('login')
@@ -139,7 +149,9 @@ export class AuthController {
 
   @Post('refresh')
   @Throttle({ global: { limit: 20, ttl: 60000 } })
-  @ApiOperation({ summary: 'Rotate a refresh token and issue a new access token' })
+  @ApiOperation({
+    summary: 'Rotate a refresh token and issue a new access token',
+  })
   refresh(@Body() body: RefreshDto) {
     return this.authService.refresh(body.refreshToken);
   }

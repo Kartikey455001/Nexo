@@ -1,4 +1,12 @@
-import { Controller, Post, Param, UseGuards, Request, ForbiddenException } from '@nestjs/common';
+﻿import type { AuthenticatedRequest } from '../auth/authenticated-request';
+import {
+  Controller,
+  Post,
+  Param,
+  UseGuards,
+  Request,
+  ForbiddenException,
+} from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { AiService } from './ai.service';
@@ -26,10 +34,12 @@ export class AiController {
       where: { chatId },
       orderBy: { createdAt: 'desc' },
       take: 20,
-      include: { sender: { select: { profile: { select: { username: true } } } } },
+      include: {
+        sender: { select: { profile: { select: { username: true } } } },
+      },
     });
 
-    return messages.reverse().map((m: any) => ({
+    return messages.reverse().map((m) => ({
       sender: m.sender?.profile?.username || 'User',
       content: m.content || '',
     }));
@@ -37,7 +47,10 @@ export class AiController {
 
   @Post('smart-replies')
   @ApiOperation({ summary: 'Generate AI smart reply suggestions for a chat' })
-  async getSmartReplies(@Request() req: any, @Param('chatId') chatId: string) {
+  async getSmartReplies(
+    @Request() req: AuthenticatedRequest,
+    @Param('chatId') chatId: string,
+  ) {
     await this.assertMembership(req.user.userId, chatId);
     const messages = await this.getRecentMessages(chatId);
     const suggestions = await this.aiService.generateSmartReplies(messages);
@@ -46,7 +59,10 @@ export class AiController {
 
   @Post('summarize')
   @ApiOperation({ summary: 'Generate an AI summary of the chat history' })
-  async summarizeChat(@Request() req: any, @Param('chatId') chatId: string) {
+  async summarizeChat(
+    @Request() req: AuthenticatedRequest,
+    @Param('chatId') chatId: string,
+  ) {
     await this.assertMembership(req.user.userId, chatId);
     const messages = await this.getRecentMessages(chatId);
     const summary = await this.aiService.summarizeChat(messages);

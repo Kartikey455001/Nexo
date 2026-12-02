@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ProfilesService } from './profiles.service';
 import { PrismaService } from '../prisma.service';
+import { Prisma } from '@prisma/client';
 
 describe('ProfilesService', () => {
   let service: ProfilesService;
@@ -34,7 +35,7 @@ describe('ProfilesService', () => {
       user: {
         blocksReceived: [{ blockerId: 'requester' }], // blocked by requester
         blocksInitiated: [],
-      }
+      },
     });
 
     const result = await service.getProfileByUsername('requester', 'johndoe');
@@ -43,18 +44,20 @@ describe('ProfilesService', () => {
 
   it('should exclude blocked users from search results', async () => {
     (prisma.profile.findMany as jest.Mock).mockResolvedValue([
-      { id: 'profile2', username: 'janedoe' }
+      { id: 'profile2', username: 'janedoe' },
     ]);
 
     const result = await service.searchProfiles('requester', 'jane');
-    expect(prisma.profile.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({
-        user: {
-          blocksReceived: { none: { blockerId: 'requester' } },
-          blocksInitiated: { none: { blockedId: 'requester' } },
-        }
-      })
-    }));
+    expect(prisma.profile.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          user: {
+            blocksReceived: { none: { blockerId: 'requester' } },
+            blocksInitiated: { none: { blockedId: 'requester' } },
+          },
+        }) as Prisma.ProfileWhereInput,
+      }),
+    );
     expect(result.profiles).toHaveLength(1);
   });
 });

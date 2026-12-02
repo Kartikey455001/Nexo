@@ -16,6 +16,10 @@ const redisEnabled = process.env.REDIS_ENABLED === 'true';
     ...(redisEnabled ? [BullModule.registerQueue({ name: 'messages' })] : []),
   ],
   controllers: [MessagesController],
-  providers: [MessagesService, MessagesQueue, ...(redisEnabled ? [MessagesProcessor] : [])],
+  providers: [
+    MessagesService,
+    MessagesQueue,
+    ...(redisEnabled ? [MessagesProcessor] : []),
+  ],
 })
 export class MessagesModule {}

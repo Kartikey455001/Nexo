@@ -14,7 +14,7 @@ export class AiService {
   }
 
   async generateSmartReplies(
-    messages: { sender: string; content: string }[]
+    messages: { sender: string; content: string }[],
   ): Promise<string[]> {
     if (!process.env.GEMINI_API_KEY) {
       return ['👍', 'Sounds good!', 'Got it!'];
@@ -55,7 +55,7 @@ Reply suggestions:`;
   }
 
   async summarizeChat(
-    messages: { sender: string; content: string }[]
+    messages: { sender: string; content: string }[],
   ): Promise<string> {
     if (!process.env.GEMINI_API_KEY) {
       return 'AI summarization requires a Gemini API key.';

@@ -10,7 +10,12 @@ export class SessionsService {
       where: { userId, isRevoked: false },
       include: {
         device: {
-          select: { id: true, platform: true, deviceName: true, lastActiveAt: true },
+          select: {
+            id: true,
+            platform: true,
+            deviceName: true,
+            lastActiveAt: true,
+          },
         },
       },
     });
@@ -35,10 +40,10 @@ export class SessionsService {
 
   async revokeAllExcept(userId: string, currentDeviceId: string) {
     await this.prisma.session.updateMany({
-      where: { 
-        userId, 
+      where: {
+        userId,
         deviceId: { not: currentDeviceId },
-        isRevoked: false
+        isRevoked: false,
       },
       data: { isRevoked: true },
     });

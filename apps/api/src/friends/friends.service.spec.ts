@@ -15,7 +15,11 @@ describe('FriendsService', () => {
           useValue: {
             user: {
               findMany: jest.fn().mockResolvedValue([
-                { id: 'user-2', phoneHash: 'hash2', profile: { username: 'test2' } }
+                {
+                  id: 'user-2',
+                  phoneHash: 'hash2',
+                  profile: { username: 'test2' },
+                },
               ]),
             },
             friendship: {
@@ -32,7 +36,7 @@ describe('FriendsService', () => {
 
   it('should sync contacts', async () => {
     const result = await service.syncContacts('user-1', ['hash1', 'hash2']);
-    
+
     expect(prisma.user.findMany).toHaveBeenCalled();
     expect(prisma.friendship.findMany).toHaveBeenCalled();
     expect(result.length).toBe(1);

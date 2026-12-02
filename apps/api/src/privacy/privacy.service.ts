@@ -22,7 +22,10 @@ export class PrivacyService {
     return rest;
   }
 
-  async updatePrivacySettings(userId: string, data: UpdatePrivacySettingsRequest) {
+  async updatePrivacySettings(
+    userId: string,
+    data: UpdatePrivacySettingsRequest,
+  ) {
     const settings = await this.prisma.privacySetting.upsert({
       where: { userId },
       update: data,

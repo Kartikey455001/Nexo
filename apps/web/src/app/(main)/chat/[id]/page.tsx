@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef, use, useCallback } from "react";
+import axios from "axios";
 import { api } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useAuthStore } from "@/lib/store";
@@ -48,6 +49,16 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type {
+  BusinessListing,
+  ChatMessage,
+  ChatMember,
+  ChatRoomInfo,
+  MessageCreatePayload,
+  SharedListingPayload,
+  SharedMeetingPayload,
+  SharedPaymentPayload,
+} from "@/lib/domain-types";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -59,6 +70,11 @@ type EncryptedPayload = {
     fileIv: string;
     fileKey: string;
   };
+};
+
+type EncryptedEnvelope = {
+  version: number;
+  recipients: Record<string, { cipherText: string; iv: string }>;
 };
 
 async function encryptForRecipients(
@@ -76,7 +92,7 @@ async function encryptForRecipients(
 }
 
 async function decryptStoredMessage(
-  message: any,
+  message: ChatMessage,
   userId: string,
   identity: LocalIdentity | null,
   publicKeyCache: Map<string, string>,
@@ -99,14 +115,14 @@ async function decryptStoredMessage(
   }
 
   try {
-    let envelope: any;
+    let envelope: EncryptedEnvelope;
     try {
       envelope = JSON.parse(message.content);
     } catch {
       return { ...message, displayContent: message.content };
     }
 
-    if (!envelope || envelope.version !== 1 || !envelope.recipients || !envelope.recipients[userId]) {
+    if (envelope.version !== 1 || !envelope.recipients[userId]) {
       return { ...message, displayContent: message.content };
     }
 
@@ -165,8 +181,8 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
   const chatId = resolvedParams.id;
   const { user } = useAuthStore();
 
-  const [chatInfo, setChatInfo] = useState<any>(null);
-  const [messages, setMessages] = useState<any[]>([]);
+  const [chatInfo, setChatInfo] = useState<ChatRoomInfo | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [inputText, setInputText] = useState("");
   const [isUploading, setIsUploading] = useState(false);
@@ -194,7 +210,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showAppointmentModal, setShowAppointmentModal] = useState(false);
   const [showBusinessDrawer, setShowBusinessDrawer] = useState(false);
-  const [businessListings, setBusinessListings] = useState<any[]>([]);
+  const [businessListings, setBusinessListings] = useState<BusinessListing[]>([]);
 
   // Payment form inside chat
   const [invoiceAmount, setInvoiceAmount] = useState("");
@@ -210,7 +226,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
   const [isCreatingMeet, setIsCreatingMeet] = useState(false);
 
   // Payment execution modal for customer
-  const [payingRequest, setPayingRequest] = useState<any | null>(null);
+  const [payingRequest, setPayingRequest] = useState<SharedPaymentPayload | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -236,11 +252,11 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
       }
       return null;
     },
-    [user?.userId]
+    [user]
   );
 
   const decryptMessageForDisplay = useCallback(
-    async (message: any, activeIdentity: LocalIdentity) => {
+    async (message: ChatMessage, activeIdentity: LocalIdentity) => {
       return decryptStoredMessage(message, user?.userId ?? "", activeIdentity, publicKeyCacheRef.current);
     },
     [user?.userId]
@@ -297,27 +313,29 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
           api.get(`/chats/${chatId}`),
           api.get(`/chats/${chatId}/messages`).catch(() => ({ data: [] })),
         ]);
+        const chatData = chatRes.data as ChatRoomInfo;
+        const messageRows = (messagesRes.data || []) as ChatMessage[];
 
         const memberRows = await Promise.all(
-          (chatRes.data?.members || []).map(async (member: any) => ({
+          (chatData.members || []).map(async (member: ChatMember) => ({
             ...member,
             identityKeyPublic: await resolvePublicKey(member.userId),
           }))
         );
 
         const decryptedMessages = await Promise.all(
-          (messagesRes.data || []).map((message: any) =>
+          messageRows.map((message) =>
             activeId ? decryptMessageForDisplay(message, activeId) : { ...message, displayContent: message.content }
           )
         );
 
         if (!cancelled) {
-          setChatInfo({ ...chatRes.data, members: memberRows });
+          setChatInfo({ ...chatData, members: memberRows });
           setMessages(decryptedMessages);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load chat data:", err);
-        if (err?.response?.status === 401) {
+        if (axios.isAxiosError(err) && err.response?.status === 401) {
           router.replace("/login");
           return;
         }
@@ -335,7 +353,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
     // Join socket room for this chat
     socket.emit("join_chat", { chatId });
 
-    const handleNewMessage = async (msg: any) => {
+    const handleNewMessage = async (msg: ChatMessage) => {
       if (msg.chatId === chatId) {
         const activeIdentity = identityRef.current || identity;
         const decrypted = activeIdentity
@@ -394,19 +412,22 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
 
     try {
       const activeIdentity = identityRef.current || identity;
+      const keyedMembers =
+        chatInfo?.members.filter(
+          (member): member is ChatMember & { identityKeyPublic: string } =>
+            typeof member.identityKeyPublic === "string" && member.identityKeyPublic.length > 0
+        ) || [];
       const allMembersHaveKeys = Boolean(
-        activeIdentity &&
-          chatInfo?.members?.length &&
-          chatInfo.members.every((m: any) => Boolean(m.identityKeyPublic))
+        activeIdentity && chatInfo && chatInfo.members.length > 0 && keyedMembers.length === chatInfo.members.length
       );
 
-      let payload: any;
-      if (allMembersHaveKeys && activeIdentity) {
+      let payload: MessageCreatePayload;
+      if (allMembersHaveKeys && activeIdentity && chatInfo) {
         try {
           const encryptedContent = await encryptForRecipients(
             { text },
             user.userId,
-            chatInfo.members,
+            keyedMembers,
             activeIdentity
           );
           payload = {
@@ -446,24 +467,27 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
   };
 
   // Send structured payload (Listings, Invoices, Meetings)
-  const sendStructuredMessage = async (prefix: string, data: any) => {
+  const sendStructuredMessage = async (prefix: string, data: Record<string, unknown>) => {
     if (!user?.userId) return;
     const text = `${prefix}:${JSON.stringify(data)}`;
     try {
       const activeIdentity = identityRef.current || identity;
+      const keyedMembers =
+        chatInfo?.members.filter(
+          (member): member is ChatMember & { identityKeyPublic: string } =>
+            typeof member.identityKeyPublic === "string" && member.identityKeyPublic.length > 0
+        ) || [];
       const allMembersHaveKeys = Boolean(
-        activeIdentity &&
-          chatInfo?.members?.length &&
-          chatInfo.members.every((m: any) => Boolean(m.identityKeyPublic))
+        activeIdentity && chatInfo && chatInfo.members.length > 0 && keyedMembers.length === chatInfo.members.length
       );
 
-      let payload: any;
-      if (allMembersHaveKeys && activeIdentity) {
+      let payload: MessageCreatePayload;
+      if (allMembersHaveKeys && activeIdentity && chatInfo) {
         try {
           const encryptedContent = await encryptForRecipients(
             { text },
             user.userId,
-            chatInfo.members,
+            keyedMembers,
             activeIdentity
           );
           payload = {
@@ -537,14 +561,14 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
     setShowListingPicker(true);
     try {
       const res = await api.get("/business/listings/my").catch(() => ({ data: [] }));
-      setBusinessListings(res.data || []);
+      setBusinessListings((res.data || []) as BusinessListing[]);
     } catch {
       // handled
     }
   };
 
   // Send listing to chat
-  const handleShareListing = (item: any) => {
+  const handleShareListing = (item: BusinessListing) => {
     setShowListingPicker(false);
     sendStructuredMessage("[BUSINESS_LISTING]", {
       id: item.id,
@@ -563,7 +587,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
     if (!invoiceAmount || !invoiceDescription.trim()) return;
     setIsCreatingInvoice(true);
     try {
-      const otherMember = chatInfo?.members?.find((m: any) => m.userId !== user?.userId);
+      const otherMember = chatInfo?.members.find((member) => member.userId !== user?.userId);
       const res = await api.post("/business/payments", {
         customerId: otherMember?.userId,
         customerName: otherMember?.user?.profile?.fullName || otherMember?.user?.profile?.username,
@@ -584,7 +608,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
         description: res.data.description,
         status: "PENDING",
       });
-    } catch (err: any) {
+    } catch {
       alert("Failed to create invoice request.");
     } finally {
       setIsCreatingInvoice(false);
@@ -609,7 +633,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
         currency: payingRequest.currency,
         description: payingRequest.description,
       });
-    } catch (err: any) {
+    } catch {
       alert("Payment failed.");
     } finally {
       setIsProcessingPayment(false);
@@ -623,7 +647,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
     setIsCreatingMeet(true);
     try {
       const scheduledAt = new Date(`${meetDate}T${meetTime}`);
-      const otherMember = chatInfo?.members?.find((m: any) => m.userId !== user?.userId);
+      const otherMember = chatInfo?.members.find((member) => member.userId !== user?.userId);
 
       const res = await api.post("/business/appointments", {
         clientId: otherMember?.userId,
@@ -645,7 +669,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
         scheduledAt: res.data.scheduledAt,
         durationMinutes: res.data.durationMinutes,
       });
-    } catch (err: any) {
+    } catch {
       alert("Failed to schedule meeting.");
     } finally {
       setIsCreatingMeet(false);
@@ -653,7 +677,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
   };
 
   // Chat Peer Info
-  const otherMemberObj = chatInfo?.members?.find((m: any) => m.userId !== user?.userId);
+  const otherMemberObj = chatInfo?.members.find((member) => member.userId !== user?.userId);
   const otherUser = otherMemberObj?.user?.profile;
   const isOtherUserBusiness = otherMemberObj?.user?.accountType === "BUSINESS" || Boolean(otherUser?.businessName);
 
@@ -859,7 +883,7 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
                             )}
                             <span>•</span>
                             <span>
-                              {new Date(msg.createdAt || callLogData.timestamp || Date.now()).toLocaleTimeString([], {
+                              {new Date(msg.createdAt).toLocaleTimeString([], {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}
@@ -888,16 +912,24 @@ export default function ChatRoomPage({ params }: { params: Promise<{ id: string 
             const isMeetingInvite = rawContent.startsWith("[MEETING_INVITE]:");
             const isPaymentConfirmed = rawContent.startsWith("[PAYMENT_CONFIRMED]:");
 
-            let listingData: any = null;
-            let paymentData: any = null;
-            let meetingData: any = null;
-            let paymentConfirmData: any = null;
+            let listingData: SharedListingPayload | null = null;
+            let paymentData: SharedPaymentPayload | null = null;
+            let meetingData: SharedMeetingPayload | null = null;
+            let paymentConfirmData: SharedPaymentPayload | null = null;
 
             try {
-              if (isListing) listingData = JSON.parse(rawContent.replace("[BUSINESS_LISTING]:", ""));
-              if (isPaymentReq) paymentData = JSON.parse(rawContent.replace("[PAYMENT_REQUEST]:", ""));
-              if (isMeetingInvite) meetingData = JSON.parse(rawContent.replace("[MEETING_INVITE]:", ""));
-              if (isPaymentConfirmed) paymentConfirmData = JSON.parse(rawContent.replace("[PAYMENT_CONFIRMED]:", ""));
+              if (isListing) {
+                listingData = JSON.parse(rawContent.replace("[BUSINESS_LISTING]:", "")) as SharedListingPayload;
+              }
+              if (isPaymentReq) {
+                paymentData = JSON.parse(rawContent.replace("[PAYMENT_REQUEST]:", "")) as SharedPaymentPayload;
+              }
+              if (isMeetingInvite) {
+                meetingData = JSON.parse(rawContent.replace("[MEETING_INVITE]:", "")) as SharedMeetingPayload;
+              }
+              if (isPaymentConfirmed) {
+                paymentConfirmData = JSON.parse(rawContent.replace("[PAYMENT_CONFIRMED]:", "")) as SharedPaymentPayload;
+              }
             } catch {
               // fallback to regular render
             }

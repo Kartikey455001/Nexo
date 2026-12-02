@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
 
 @Injectable()
@@ -59,9 +63,12 @@ export class BusinessService {
       inStock: boolean;
     }>,
   ) {
-    const listing = await this.prisma.businessListing.findUnique({ where: { id } });
+    const listing = await this.prisma.businessListing.findUnique({
+      where: { id },
+    });
     if (!listing) throw new NotFoundException('Listing not found');
-    if (listing.userId !== userId) throw new ForbiddenException('You can only update your own listings');
+    if (listing.userId !== userId)
+      throw new ForbiddenException('You can only update your own listings');
 
     return this.prisma.businessListing.update({
       where: { id },
@@ -73,9 +80,12 @@ export class BusinessService {
   }
 
   async deleteListing(userId: string, id: string) {
-    const listing = await this.prisma.businessListing.findUnique({ where: { id } });
+    const listing = await this.prisma.businessListing.findUnique({
+      where: { id },
+    });
     if (!listing) throw new NotFoundException('Listing not found');
-    if (listing.userId !== userId) throw new ForbiddenException('You can only delete your own listings');
+    if (listing.userId !== userId)
+      throw new ForbiddenException('You can only delete your own listings');
 
     await this.prisma.businessListing.delete({ where: { id } });
     return { success: true };
@@ -121,7 +131,9 @@ export class BusinessService {
     id: string,
     data?: { paymentMethod?: string; receiptUrl?: string },
   ) {
-    const payment = await this.prisma.paymentRequest.findUnique({ where: { id } });
+    const payment = await this.prisma.paymentRequest.findUnique({
+      where: { id },
+    });
     if (!payment) throw new NotFoundException('Payment request not found');
 
     return this.prisma.paymentRequest.update({
@@ -136,7 +148,9 @@ export class BusinessService {
   }
 
   async getPaymentById(id: string) {
-    const payment = await this.prisma.paymentRequest.findUnique({ where: { id } });
+    const payment = await this.prisma.paymentRequest.findUnique({
+      where: { id },
+    });
     if (!payment) throw new NotFoundException('Payment request not found');
     return payment;
   }
@@ -170,7 +184,9 @@ export class BusinessService {
         clientName: data.clientName || null,
         title: data.title,
         scheduledAt: new Date(data.scheduledAt),
-        durationMinutes: data.durationMinutes ? Number(data.durationMinutes) : 30,
+        durationMinutes: data.durationMinutes
+          ? Number(data.durationMinutes)
+          : 30,
         status: 'PENDING',
         notes: data.notes || null,
         meetingLink: data.meetingLink || null,
@@ -183,7 +199,9 @@ export class BusinessService {
     id: string,
     status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED',
   ) {
-    const appointment = await this.prisma.appointment.findUnique({ where: { id } });
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id },
+    });
     if (!appointment) throw new NotFoundException('Appointment not found');
 
     return this.prisma.appointment.update({

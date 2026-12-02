@@ -11,6 +11,15 @@ export const api = axios.create({
   },
 });
 
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (axios.isAxiosError<{ message?: string | string[] }>(error)) {
+    const message = error.response?.data?.message;
+    if (Array.isArray(message) && message.length > 0) return message.join(" ");
+    if (typeof message === "string" && message.trim()) return message;
+  }
+  return fallback;
+}
+
 // Interceptor to inject the JWT token automatically
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {

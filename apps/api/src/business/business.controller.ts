@@ -1,3 +1,4 @@
+﻿import type { AuthenticatedRequest } from '../auth/authenticated-request';
 import {
   Controller,
   Get,
@@ -23,7 +24,7 @@ export class BusinessController {
   // Listings
   @Get('listings/my')
   @ApiOperation({ summary: 'Get current user business listings' })
-  async getMyListings(@Request() req: any) {
+  async getMyListings(@Request() req: AuthenticatedRequest) {
     return this.businessService.getMyListings(req.user.userId);
   }
 
@@ -35,38 +36,49 @@ export class BusinessController {
 
   @Post('listings')
   @ApiOperation({ summary: 'Create a new business listing' })
-  async createListing(@Request() req: any, @Body() body: any) {
+  async createListing(@Request() req: AuthenticatedRequest, @Body() body: any) {
     return this.businessService.createListing(req.user.userId, body);
   }
 
   @Patch('listings/:id')
   @ApiOperation({ summary: 'Update a business listing' })
-  async updateListing(@Request() req: any, @Param('id') id: string, @Body() body: any) {
+  async updateListing(
+    @Request() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
     return this.businessService.updateListing(req.user.userId, id, body);
   }
 
   @Delete('listings/:id')
   @ApiOperation({ summary: 'Delete a business listing' })
-  async deleteListing(@Request() req: any, @Param('id') id: string) {
+  async deleteListing(
+    @Request() req: AuthenticatedRequest,
+    @Param('id') id: string,
+  ) {
     return this.businessService.deleteListing(req.user.userId, id);
   }
 
   // Payment Requests
   @Get('payments/my')
   @ApiOperation({ summary: 'Get all payment requests for current user' })
-  async getMyPayments(@Request() req: any) {
+  async getMyPayments(@Request() req: AuthenticatedRequest) {
     return this.businessService.getMyPayments(req.user.userId);
   }
 
   @Post('payments')
   @ApiOperation({ summary: 'Create a payment request' })
-  async createPayment(@Request() req: any, @Body() body: any) {
+  async createPayment(@Request() req: AuthenticatedRequest, @Body() body: any) {
     return this.businessService.createPaymentRequest(req.user.userId, body);
   }
 
   @Patch('payments/:id/pay')
   @ApiOperation({ summary: 'Mark a payment as paid' })
-  async markPaymentPaid(@Request() req: any, @Param('id') id: string, @Body() body: any) {
+  async markPaymentPaid(
+    @Request() req: AuthenticatedRequest,
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
     return this.businessService.markPaymentPaid(req.user.userId, id, body);
   }
 
@@ -79,23 +91,30 @@ export class BusinessController {
   // Appointments
   @Get('appointments/my')
   @ApiOperation({ summary: 'Get appointments for current user' })
-  async getMyAppointments(@Request() req: any) {
+  async getMyAppointments(@Request() req: AuthenticatedRequest) {
     return this.businessService.getMyAppointments(req.user.userId);
   }
 
   @Post('appointments')
   @ApiOperation({ summary: 'Schedule a new appointment' })
-  async createAppointment(@Request() req: any, @Body() body: any) {
+  async createAppointment(
+    @Request() req: AuthenticatedRequest,
+    @Body() body: any,
+  ) {
     return this.businessService.createAppointment(req.user.userId, body);
   }
 
   @Patch('appointments/:id/status')
   @ApiOperation({ summary: 'Update appointment status' })
   async updateAppointmentStatus(
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
     @Param('id') id: string,
     @Body('status') status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED',
   ) {
-    return this.businessService.updateAppointmentStatus(req.user.userId, id, status);
+    return this.businessService.updateAppointmentStatus(
+      req.user.userId,
+      id,
+      status,
+    );
   }
 }

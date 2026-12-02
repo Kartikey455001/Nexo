@@ -16,8 +16,8 @@ export class MessagesService {
   async isMemberOfChat(userId: string, chatId: string): Promise<boolean> {
     const membership = await this.prisma.chatMember.findUnique({
       where: {
-        chatId_userId: { chatId, userId }
-      }
+        chatId_userId: { chatId, userId },
+      },
     });
     return !!membership;
   }
@@ -39,7 +39,14 @@ export class MessagesService {
     });
   }
 
-  async sendMessage(senderId: string, chatId: string, content?: string, attachmentUrl?: string, isEncrypted: boolean = false, ttl?: number) {
+  async sendMessage(
+    senderId: string,
+    chatId: string,
+    content?: string,
+    attachmentUrl?: string,
+    isEncrypted: boolean = false,
+    ttl?: number,
+  ) {
     let expiresAt = null;
     if (ttl && ttl > 0) {
       expiresAt = new Date(Date.now() + ttl * 1000);
@@ -61,7 +68,9 @@ export class MessagesService {
     }
 
     // Broadcast to the chat room
-    this.presenceGateway.server.to(`chat:${chatId}`).emit('new_message', message);
+    this.presenceGateway.server
+      .to(`chat:${chatId}`)
+      .emit('new_message', message);
 
     // Queue push notifications and emit directly to member user rooms
     const chat = await this.prisma.chat.findUnique({
@@ -72,14 +81,16 @@ export class MessagesService {
     if (chat) {
       for (const member of chat.members) {
         // Also emit to user's personal socket room so newly created chats or unjoined sockets get it
-        this.presenceGateway.server.to(`user:${member.userId}`).emit('new_message', message);
+        this.presenceGateway.server
+          .to(`user:${member.userId}`)
+          .emit('new_message', message);
 
         if (member.userId !== senderId) {
           await this.notificationsQueue.queueMessagePush(
             member.userId,
             message.id,
             chatId,
-            message.isEncrypted
+            message.isEncrypted,
           );
         }
       }

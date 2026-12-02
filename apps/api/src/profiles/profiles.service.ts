@@ -22,7 +22,7 @@ export class ProfilesService {
   }
 
   async updateProfile(userId: string, data: UpdateProfileRequest) {
-    const { accountType, ...profileData } = data as any;
+    const { accountType, ...profileData } = data;
     if (accountType) {
       await this.prisma.user.update({
         where: { id: userId },
@@ -55,10 +55,10 @@ export class ProfilesService {
             },
             blocksInitiated: {
               where: { blockedId: requesterId },
-            }
-          }
-        }
-      }
+            },
+          },
+        },
+      },
     });
 
     if (!profile) return null;
@@ -86,7 +86,7 @@ export class ProfilesService {
           // Do not include users who blocked the requester or are blocked by the requester
           blocksReceived: { none: { blockerId: requesterId } },
           blocksInitiated: { none: { blockedId: requesterId } },
-        }
+        },
       },
       take: 20,
     });

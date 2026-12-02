@@ -29,21 +29,24 @@ import { DatabaseModule } from './database.module';
   imports: [
     DatabaseModule,
     ...(process.env.REDIS_ENABLED === 'true'
-      ? [BullModule.forRoot({
-          connection: {
-            host: process.env.REDIS_HOST || 'localhost',
-            port: parseInt(process.env.REDIS_PORT || '6379'),
-          },
-        })]
+      ? [
+          BullModule.forRoot({
+            connection: {
+              host: process.env.REDIS_HOST || 'localhost',
+              port: parseInt(process.env.REDIS_PORT || '6379'),
+            },
+          }),
+        ]
       : []),
     ThrottlerModule.forRootAsync({
       useFactory: () => {
-        const redisStorage = process.env.REDIS_ENABLED === 'true'
-          ? new ThrottlerStorageRedisService({
-              host: process.env.REDIS_HOST || 'localhost',
-              port: parseInt(process.env.REDIS_PORT || '6379'),
-            })
-          : undefined;
+        const redisStorage =
+          process.env.REDIS_ENABLED === 'true'
+            ? new ThrottlerStorageRedisService({
+                host: process.env.REDIS_HOST || 'localhost',
+                port: parseInt(process.env.REDIS_PORT || '6379'),
+              })
+            : undefined;
 
         return {
           throttlers: [{ name: 'global', limit: 100, ttl: 60000 }],
@@ -51,15 +54,32 @@ import { DatabaseModule } from './database.module';
         };
       },
     }),
-    HealthModule, AuthModule, SessionsModule, UsersModule, ProfilesModule, PrivacyModule, BlocksModule, PresenceModule, ChatsModule, MessagesModule, MediaModule, StoriesModule, E2eModule, CallsModule, NotificationsModule, FriendsModule, AiModule, BusinessModule
+    HealthModule,
+    AuthModule,
+    SessionsModule,
+    UsersModule,
+    ProfilesModule,
+    PrivacyModule,
+    BlocksModule,
+    PresenceModule,
+    ChatsModule,
+    MessagesModule,
+    MediaModule,
+    StoriesModule,
+    E2eModule,
+    CallsModule,
+    NotificationsModule,
+    FriendsModule,
+    AiModule,
+    BusinessModule,
   ],
   controllers: [AppController],
   providers: [
-    AppService, 
+    AppService,
     {
       provide: APP_GUARD,
       useClass: ThrottlerGuard,
-    }
+    },
   ],
 })
 export class AppModule {}

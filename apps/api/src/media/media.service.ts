@@ -20,7 +20,7 @@ export class MediaService {
       },
       forcePathStyle: true, // Required for MinIO
     });
-    
+
     this.initializeBucket();
   }
 
@@ -30,7 +30,10 @@ export class MediaService {
     // Assuming the bucket exists or we create it via MinIO CLI/console.
   }
 
-  async generatePresignedUrl(originalFilename: string, contentType: string): Promise<PresignedUrlResponse> {
+  async generatePresignedUrl(
+    originalFilename: string,
+    contentType: string,
+  ): Promise<PresignedUrlResponse> {
     const ext = originalFilename.split('.').pop() || 'bin';
     const uniqueFilename = `${uuidv4()}.${ext}`;
 
@@ -40,8 +43,10 @@ export class MediaService {
       ContentType: contentType,
     });
 
-    const uploadUrl = await getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
-    
+    const uploadUrl = await getSignedUrl(this.s3Client, command, {
+      expiresIn: 3600,
+    });
+
     // The public URL to view the file (if bucket policy is public read)
     // Or we'll proxy it if needed. Let's assume bucket is public-read for this phase.
     const endpoint = process.env.MINIO_ENDPOINT || 'http://localhost:9000';

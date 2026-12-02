@@ -9,7 +9,7 @@ export class UsersService {
   async setPin(userId: string, pin: string) {
     const saltRounds = 10;
     const pinHash = await bcrypt.hash(pin, saltRounds);
-    
+
     await this.prisma.user.update({
       where: { id: userId },
       data: { pinHash },
@@ -37,14 +37,18 @@ export class UsersService {
           { email: { contains: trimmed, mode: 'insensitive' } },
           { profile: { username: { contains: trimmed, mode: 'insensitive' } } },
           { profile: { fullName: { contains: trimmed, mode: 'insensitive' } } },
-          { profile: { businessName: { contains: trimmed, mode: 'insensitive' } } },
+          {
+            profile: {
+              businessName: { contains: trimmed, mode: 'insensitive' },
+            },
+          },
         ],
       },
       include: { profile: true },
       take: 20,
     });
 
-    return users.map((user: any) => ({
+    return users.map((user) => ({
       id: user.id,
       userId: user.id,
       username: user.profile?.username || '',
@@ -62,7 +66,7 @@ export class UsersService {
     if (!user || !user.pinHash) {
       throw new BadRequestException('PIN not set for this user');
     }
-    
+
     return bcrypt.compare(pin, user.pinHash);
   }
 }

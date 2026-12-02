@@ -5,6 +5,11 @@ import { api } from './api';
 export type CallType = 'audio' | 'video';
 export type CallStatus = 'idle' | 'incoming' | 'ringing' | 'connected';
 
+type WebRTCSignal =
+  | { type: 'offer' | 'answer'; sdp: string; candidate?: RTCIceCandidateInit }
+  | { type: 'reject' | 'end_call'; reason?: string; candidate?: undefined }
+  | { type?: undefined; candidate: RTCIceCandidateInit };
+
 export interface CallerInfo {
   username?: string;
   fullName?: string;
@@ -50,7 +55,7 @@ interface CallStoreState {
 }
 
 let pc: RTCPeerConnection | null = null;
-let pendingOfferSignal: any = null;
+let pendingOfferSignal: Extract<WebRTCSignal, { type: 'offer' | 'answer' }> | null = null;
 let pendingIceCandidates: RTCIceCandidateInit[] = [];
 let localStreamRef: MediaStream | null = null;
 let remoteStreamRef: MediaStream | null = null;
@@ -180,7 +185,7 @@ export const useCallStore = create<CallStoreState>((set, get) => ({
 
     const handleWebRTCSignal = async (data: {
       fromUserId: string;
-      signal: any;
+      signal: WebRTCSignal;
       callType?: CallType;
       chatId?: string;
       callerInfo?: CallerInfo;

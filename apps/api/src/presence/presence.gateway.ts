@@ -8,15 +8,25 @@ import {
   ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
+import type { DefaultEventsMap } from 'socket.io';
 import { PresenceService } from './presence.service';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma.service';
+
+type AuthenticatedSocket = Socket<
+  DefaultEventsMap,
+  DefaultEventsMap,
+  DefaultEventsMap,
+  { userId: string }
+>;
 
 @WebSocketGateway({
   namespace: '/presence',
   cors: { origin: '*' },
 })
-export class PresenceGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class PresenceGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server!: Server;
 
@@ -26,48 +36,49 @@ export class PresenceGateway implements OnGatewayConnection, OnGatewayDisconnect
     private readonly prisma: PrismaService,
   ) {}
 
-  async handleConnection(client: Socket) {
+  async handleConnection(client: AuthenticatedSocket) {
     try {
-      const token = client.handshake.auth.token || client.handshake.headers.authorization?.split(' ')[1];
-      if (!token) {
+      const token: unknown =
+        client.handshake.auth.token ||
+        client.handshake.headers.authorization?.split(' ')[1];
+      if (typeof token !== 'string' || !token) {
         client.disconnect();
         return;
       }
 
-      const payload = this.jwtService.verify(token);
+      const payload = this.jwtService.verify<{ userId: string }>(token);
       const userId = payload.userId;
-      
+
       // Store on client for later use in handlers
       client.data.userId = userId;
 
       await this.presenceService.markUserOnline(userId, client.id);
-      
+
       // Join all chat rooms for this user
       const userChats = await this.prisma.chatMember.findMany({
         where: { userId },
         select: { chatId: true },
       });
 
-      userChats.forEach((chat: any) => {
+      userChats.forEach((chat) => {
         client.join(`chat:${chat.chatId}`);
       });
-      
+
       // Join a personal room for direct signaling (e.g., WebRTC offers)
       client.join(`user:${userId}`);
-      
-    } catch (error) {
+    } catch {
       client.disconnect();
     }
   }
 
-  async handleDisconnect(client: Socket) {
+  async handleDisconnect(client: AuthenticatedSocket) {
     await this.presenceService.markUserOffline(client.id);
   }
 
   @SubscribeMessage('join_chat')
   handleJoinChat(
     @MessageBody() data: { chatId?: string },
-    @ConnectedSocket() client: Socket,
+    @ConnectedSocket() client: AuthenticatedSocket,
   ) {
     if (data?.chatId) {
       client.join(`chat:${data.chatId}`);
@@ -78,7 +89,7 @@ export class PresenceGateway implements OnGatewayConnection, OnGatewayDisconnect
   @SubscribeMessage('typing')
   handleTyping(
     @MessageBody() data: { chatId?: string; isTyping: boolean },
-    @ConnectedSocket() client: Socket,
+    @ConnectedSocket() client: AuthenticatedSocket,
   ) {
     if (data?.chatId) {
       client.to(`chat:${data.chatId}`).emit('typing', {
@@ -95,7 +106,7 @@ export class PresenceGateway implements OnGatewayConnection, OnGatewayDisconnect
     @MessageBody()
     data: {
       targetUserId: string;
-      signal: any;
+      signal: unknown;
       callType?: 'audio' | 'video';
       chatId?: string;
       callerInfo?: {
@@ -105,7 +116,7 @@ export class PresenceGateway implements OnGatewayConnection, OnGatewayDisconnect
       };
       callId?: string;
     },
-    @ConnectedSocket() client: Socket,
+    @ConnectedSocket() client: AuthenticatedSocket,
   ) {
     // Route the WebRTC payload to the target user's personal room
     this.server.to(`user:${data.targetUserId}`).emit('webrtc_signal', {

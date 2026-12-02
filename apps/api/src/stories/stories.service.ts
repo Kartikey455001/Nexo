@@ -25,7 +25,7 @@ export class StoriesService {
 
   async getActiveStories() {
     const now = new Date();
-    
+
     return this.prisma.story.findMany({
       where: {
         expiresAt: {

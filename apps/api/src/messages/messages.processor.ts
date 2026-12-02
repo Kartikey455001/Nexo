@@ -15,7 +15,7 @@ export class MessagesProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<any, any, string>): Promise<any> {
+  async process(job: Job<{ messageId: string }, void, string>): Promise<void> {
     switch (job.name) {
       case 'delete_message':
         await this.handleDeleteMessage(job.data);
@@ -27,14 +27,18 @@ export class MessagesProcessor extends WorkerHost {
 
   private async handleDeleteMessage(data: { messageId: string }) {
     const { messageId } = data;
-    const message = await this.prisma.message.findUnique({ where: { id: messageId } });
-    
+    const message = await this.prisma.message.findUnique({
+      where: { id: messageId },
+    });
+
     if (message) {
       await this.prisma.message.delete({ where: { id: messageId } });
       this.logger.debug(`Deleted message ${messageId} due to TTL expiration`);
 
       // Notify clients to remove it from UI
-      this.presenceGateway.server.to(`chat:${message.chatId}`).emit('message_deleted', { messageId });
+      this.presenceGateway.server
+        .to(`chat:${message.chatId}`)
+        .emit('message_deleted', { messageId });
     }
   }
 }

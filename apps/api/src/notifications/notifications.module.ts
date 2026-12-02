@@ -9,10 +9,16 @@ const redisEnabled = process.env.REDIS_ENABLED === 'true';
 
 @Module({
   imports: [
-    ...(redisEnabled ? [BullModule.registerQueue({ name: 'notifications' })] : []),
+    ...(redisEnabled
+      ? [BullModule.registerQueue({ name: 'notifications' })]
+      : []),
   ],
   controllers: [NotificationsController],
-  providers: [NotificationsService, ...(redisEnabled ? [NotificationsProcessor] : []), NotificationsQueue],
+  providers: [
+    NotificationsService,
+    ...(redisEnabled ? [NotificationsProcessor] : []),
+    NotificationsQueue,
+  ],
   exports: [NotificationsQueue], // Export queue so MessagesModule can use it
 })
 export class NotificationsModule {}
